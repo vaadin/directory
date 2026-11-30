@@ -16,6 +16,7 @@ import { getAddon, getLatestVersion, getUserRating, getAddonInstallCountExact, g
 import { html, css, nothing, render } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { BeforeEnterObserver, RouterLocation } from '@vaadin/router';
+import { ForbiddenResponseError } from '@vaadin/hilla-frontend';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { guard } from 'lit/directives/guard.js';
 import { appStore } from 'Frontend/stores/app-store';
@@ -40,6 +41,10 @@ export class StatsView extends View implements BeforeEnterObserver {
   @state()
   private viewDateRange: number = 30;
 
+  // Author stats are only visible to the author themselves; the server answers 403 to everyone else
+  @state()
+  private forbidden = false;
+
   constructor() {
     super();
   }
@@ -49,8 +54,42 @@ export class StatsView extends View implements BeforeEnterObserver {
 
 
     async onBeforeEnter(location: RouterLocation) {
-      const userId = location.params.user as string;
-      this.user = userId;
+      this.user = location.params.user as string;
+      await this.load();
+    }
+
+    async load() {
+      this.forbidden = false;
+      this.userInstallCount = 0;
+      try {
+        await this.loadStats();
+      } catch (e) {
+        if (e instanceof ForbiddenResponseError) {
+          this.forbidden = true;
+        } else {
+          throw e;
+        }
+      }
+    }
+
+    // Reload when HaaS reports the (async) login state, so logging in on this page shows the stats
+    private onHaasUserInfoChanged = () => this.load();
+
+    connectedCallback(): void {
+      super.connectedCallback();
+      window.addEventListener('haas-profile-updated', this.onHaasUserInfoChanged);
+    }
+
+    disconnectedCallback(): void {
+      window.removeEventListener('haas-profile-updated', this.onHaasUserInfoChanged);
+      super.disconnectedCallback();
+    }
+
+    requestLogin() {
+      window.haas.login();
+    }
+
+    private async loadStats() {
       this.userInfo = await getUserInfo(this.user);
       if (this.userInfo) {
         this.addons = await getAddonsByUser(this.user);
@@ -95,6 +134,10 @@ export class StatsView extends View implements BeforeEnterObserver {
           };
 
     render() {
+        if (this.forbidden) {
+          return html`<section class="main"><h3>Stats are only visible to the author.</h3>
+          ${this.isAuthenticated() ? nothing : html`<div><button @click="${this.requestLogin}">Log in</button></div>`}</section>`;
+        }
         if (!this.userInfo || this.addons.length == 0) {
           return html`<section class="main"><h3>Hmm... That user was not found.</h3></div></section>`;
         }

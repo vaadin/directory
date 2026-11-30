@@ -101,7 +101,8 @@ export class AddonView extends View implements BeforeEnterObserver {
       <section class="main">
 
         ${this.addon.canEdit
-          ? html`<a class="edit-button" href="${this.addon.editUrl}" target="_blank" router-ignore noopener>Edit</a>`
+          ? html`<a class="edit-button" href="${this.addon.editUrl}" target="_blank" router-ignore noopener>Edit</a>
+                 <a class="edit-button stats-button" href="${router.urlForPath('component/:addon/stats', {addon: this.addon.urlIdentifier})}">Stats</a>`
           : nothing}
         <addon-icon src="${this.addon.icon}"></addon-icon>
         <h2 class="addon-name">${this.addon.name}</h2>

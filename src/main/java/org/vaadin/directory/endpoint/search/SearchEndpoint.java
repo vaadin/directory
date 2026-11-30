@@ -12,13 +12,14 @@ import com.vaadin.directory.entity.directory.*;
 import com.vaadin.directory.entity.liferay.LiferayUser;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 import com.vaadin.hilla.Endpoint;
+import com.vaadin.hilla.EndpointInvocationException.EndpointForbiddenException;
 import com.vaadin.hilla.Nonnull;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 import org.vaadin.directory.UrlConfig;
 import org.vaadin.directory.Util;
+import org.vaadin.directory.security.CurrentUser;
 import org.vaadin.directory.store.FeaturedAddons;
 import org.vaadin.directory.store.Store;
 
@@ -41,6 +42,7 @@ public class SearchEndpoint {
     private final FeaturedAddons featured;
 
     private final Store store;
+    private final CurrentUser currentUser;
     private ComponentFrameworkRepository frameworkRepository;
     private ComponentDirectoryUserService userService;
     private ComponentService service;
@@ -55,7 +57,8 @@ public class SearchEndpoint {
                           @Autowired UserInfoService userNameService,
                           @Autowired FeaturedAddons featured,
                           @Autowired UrlConfig urlConfig,
-                          @Autowired Store store) {
+                          @Autowired Store store,
+                          @Autowired CurrentUser currentUser) {
         this.service = service;
         this.tagService = tagService;
         this.userService = userService;
@@ -65,6 +68,7 @@ public class SearchEndpoint {
         this.featured = featured;
         this.urlConfig = urlConfig;
         this.store = store;
+        this.currentUser = currentUser;
 
         // Warm up
         polymer1 = frameworkRepository.findByName("Polymer 1");
@@ -346,60 +350,44 @@ public class SearchEndpoint {
         return r;
     }
 
+    // Author stats are only visible to the author themselves. Not cached: a cache hit would skip
+    // the access check in requireSelf.
     @Transactional(readOnly = true)
-    @Cacheable(value = "cache1h", key = "'addonsBy' + #userId")
-    public @Nonnull List<StatsResults> getAddonsByUser(String userId) {
-
-        ComponentDirectoryUser user = findUser(userId);
-        if (user != null) {
-            return service.getTopRatedPublishedComponentsForAuthor(user)
-                    .stream()
-                    .map(c -> new StatsResults(c, this.store))
-                    .toList();
-        } else {
-            return List.of();
-        }
+    public @Nonnull List<StatsResults> getAddonsByUser(String userId) throws EndpointForbiddenException {
+        ComponentDirectoryUser user = requireSelf(userId);
+        return service.getTopRatedPublishedComponentsForAuthor(user)
+                .stream()
+                .map(c -> new StatsResults(c, this.store))
+                .toList();
     }
 
-    private ComponentDirectoryUser findUser(String userId) {
-        // Check if userId is long
-        long id = -1;
-        try {
-            id = Long.parseLong(userId);
-        } catch (NumberFormatException ignored) {
-        }
-
-        if (id > 0) {
-            // By id
-            return userService.findById(id);
-        } else {
-            // Screenname search
-            List<Long> users = userNameService.findByScreenName(userId);
-            if (users != null && !users.isEmpty()) {
-                return userService.findById(users.getFirst());
+    /**
+     * Resolves the logged-in user, who must be the one requested by screen name. Throws 403 for
+     * anonymous users and for anyone else's screen name. The user is looked up from the session
+     * identity, never from the client-supplied parameter.
+     */
+    private ComponentDirectoryUser requireSelf(String screenName) throws EndpointForbiddenException {
+        Optional<String> self = currentUser.screenName()
+                .filter(name -> name.equalsIgnoreCase(screenName));
+        if (self.isPresent()) {
+            List<Long> ids = userNameService.findByScreenName(self.get());
+            if (ids != null && !ids.isEmpty()) {
+                ComponentDirectoryUser user = userService.findById(ids.getFirst());
+                if (user != null) {
+                    return user;
+                }
             }
-            // Fullname search
-            List<ComponentDirectoryUser> userList = userService.findByNameContains(userId);
-            if (userList != null && !userList.isEmpty()) {
-                return userList.getFirst();
-            }
-            return null;
         }
+        throw new EndpointForbiddenException("Stats are only available to the author");
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "cache1h", key = "'user' + #userId")
-    public UserInfo getUserInfo(String userId) {
-
-        ComponentDirectoryUser user = findUser(userId);
-        if (user != null) {
-
-            LiferayUser lrUser = userService.getLiferayUser(user);
-            if (lrUser != null) {
-                return new UserInfo(lrUser.getFirstName() + " " +
-                        lrUser.getLastName(), lrUser.getScreenName(), user.getUrl());
-            }
-
+    public UserInfo getUserInfo(String userId) throws EndpointForbiddenException {
+        ComponentDirectoryUser user = requireSelf(userId);
+        LiferayUser lrUser = userService.getLiferayUser(user);
+        if (lrUser != null) {
+            return new UserInfo(lrUser.getFirstName() + " " +
+                    lrUser.getLastName(), lrUser.getScreenName(), user.getUrl());
         }
         return UserInfo.NOT_FOUND;
     }

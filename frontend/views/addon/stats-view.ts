@@ -7,6 +7,7 @@ import { getAddon, getLatestVersion, getUserRating, getAddonInstallCountExact, g
 import { html, css, nothing, render } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { BeforeEnterObserver, RouterLocation } from '@vaadin/router';
+import { ForbiddenResponseError } from '@vaadin/hilla-frontend';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { guard } from 'lit/directives/guard.js';
 import '@vaadin/avatar/src/vaadin-avatar';
@@ -38,6 +39,13 @@ export class StatsView extends View implements BeforeEnterObserver {
   @state()
   private viewDateRange: number = 30;
 
+  // Stats are only visible to the add-on author; the server answers 403 to everyone else
+  @state()
+  private forbidden = false;
+
+  private urlIdentifier?: string;
+  private urlVersion?: string;
+
   constructor() {
     super();
   }
@@ -47,13 +55,22 @@ export class StatsView extends View implements BeforeEnterObserver {
   }
 
   async onBeforeEnter(location: RouterLocation) {
-      const urlIdentifier = location.params.addon as string;
-      const urlVersion = location.params.version as string;
-      this.addon = await getAddon(urlIdentifier);
+      this.urlIdentifier = location.params.addon as string;
+      this.urlVersion = location.params.version as string;
+      await this.load();
+  }
+
+  async load() {
+      this.forbidden = false;
+      this.addon = await getAddon(this.urlIdentifier);
       if (this.addon) {
-        if (urlVersion) {
+        if (!this.addon.canEdit) {
+          this.forbidden = true;
+          return;
+        }
+        if (this.urlVersion) {
           const found = this.addon?.versions.find(
-            (v: AddonVersion) => v.name == urlVersion
+            (v: AddonVersion) => v.name == this.urlVersion
           );
           this.version = found ? found : this.getLatestVersion();
         } else {
@@ -61,10 +78,40 @@ export class StatsView extends View implements BeforeEnterObserver {
         }
         appStore.setCurrentViewTitle("Stats for "+this.addon.name);
         this.updatePageMetadata();
+        this.loadStats();
       }
   }
 
+  // Reload when HaaS reports the (async) login state, so logging in on this page shows the stats
+  private onHaasUserInfoChanged = () => this.load();
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    window.addEventListener('haas-profile-updated', this.onHaasUserInfoChanged);
+  }
+
+  disconnectedCallback(): void {
+    window.removeEventListener('haas-profile-updated', this.onHaasUserInfoChanged);
+    super.disconnectedCallback();
+  }
+
+  private onStatsError = (e: unknown) => {
+    if (e instanceof ForbiddenResponseError) {
+      this.forbidden = true;
+    } else {
+      throw e;
+    }
+  };
+
+  requestLogin() {
+    window.haas.login();
+  }
+
   render() {
+    if (this.forbidden) {
+      return html`<section class="main"><h3>Stats are only visible to the add-on author.</h3>
+      ${this.isAuthenticated() ? nothing : html`<div><button @click="${this.requestLogin}">Log in</button></div>`}</section>`;
+    }
     if (!this.addon || !this.version) {
       return html`<section class="main"><h3>Hmm... That add-on was not found.</h3>
       <div>${appStore.appUrl? html`<a href="${appStore.appUrl}">Try search for it instead.</a>`:''}</div></section>`;
@@ -149,10 +196,10 @@ export class StatsView extends View implements BeforeEnterObserver {
     }
 
 
-   firstUpdated() {
+   loadStats() {
       if (this.addon) {
-        getAddonInstallCountExact(this.addon.urlIdentifier, {mute: true}).then(v =>  {this.addonInstallCount = v;});
-        getAddonMavenDownloadCount(this.addon.urlIdentifier, {mute: true}).then(v =>  {this.addonMavenDownloadCount = v;});
+        getAddonInstallCountExact(this.addon.urlIdentifier, {mute: true}).then(v =>  {this.addonInstallCount = v;}).catch(this.onStatsError);
+        getAddonMavenDownloadCount(this.addon.urlIdentifier, {mute: true}).then(v =>  {this.addonMavenDownloadCount = v;}).catch(this.onStatsError);
         this.dateRangeUpdated(this.viewDateRange);
       }
     }
@@ -160,15 +207,16 @@ export class StatsView extends View implements BeforeEnterObserver {
    dateRangeUpdated(dateRange: number) {
        this.viewDateRange = dateRange;
       if (this.addon) {
-        getVisits(this.viewDateRange, this.addon.urlIdentifier, {mute: true}).then(v =>  {this.addonVisits = v;});
-        getCountries(this.viewDateRange, this.addon.urlIdentifier, {mute: true}).then(v =>  {this.addonCountries = new Map(Object.entries(v))});
+        getVisits(this.viewDateRange, this.addon.urlIdentifier, {mute: true}).then(v =>  {this.addonVisits = v;}).catch(this.onStatsError);
+        getCountries(this.viewDateRange, this.addon.urlIdentifier, {mute: true}).then(v =>  {this.addonCountries = new Map(Object.entries(v))}).catch(this.onStatsError);
       }
     }
 
 
   searchByAuthor() {
       if (this.addon) {
-          const authorHref = router.urlForPath('user-stats/:user', {user: this.addon.author })
+          // Only the author can see this page, so the author is the logged-in user
+          const authorHref = router.urlForPath('user-stats/:user', {user: this.getCurrentUserId() })
           window.location.href = authorHref;
       }
   }

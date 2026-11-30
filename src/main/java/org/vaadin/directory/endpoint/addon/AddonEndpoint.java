@@ -1,13 +1,11 @@
 package org.vaadin.directory.endpoint.addon;
 
-import com.vaadin.directory.backend.service.AuditLogService;
 import com.vaadin.directory.backend.service.ComponentService;
 import com.vaadin.directory.backend.service.UserInfoService;
-import com.vaadin.directory.backend.util.GoogleAnalytics;
 import com.vaadin.directory.entity.directory.Component;
-import com.vaadin.directory.entity.directory.ComponentDirectoryUser;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 import com.vaadin.hilla.Endpoint;
+import com.vaadin.hilla.EndpointInvocationException.EndpointForbiddenException;
 import com.vaadin.hilla.Nonnull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.Cache;
@@ -31,9 +29,8 @@ public class AddonEndpoint implements AddonInfoService {
     private static final String USER_NOT_LOGGED_IN = "(not logged in)";
     private final UserInfoService userNameService;
     private final ComponentService service;
-    private final AuditLogService logService;
     private final Store store;
-    private final GoogleAnalytics analyticsService;
+    private final AddonStatsService statsService;
     private final CurrentUser currentUser;
     private final CacheManager cacheManager;
     private UrlConfig urlConfig;
@@ -41,17 +38,15 @@ public class AddonEndpoint implements AddonInfoService {
     AddonEndpoint(@Autowired ComponentService service,
                   @Autowired UserInfoService userNameService,
                   @Autowired Store store,
-                  @Autowired AuditLogService logService,
-                  @Autowired GoogleAnalytics analyticsService,
+                  @Autowired AddonStatsService statsService,
                   @Autowired UrlConfig urlConfig,
                   @Autowired CurrentUser currentUser,
                   @Autowired CacheManager cacheManager) {
         this.service = service;
         this.userNameService = userNameService;
-        this.logService = logService;
         this.store = store;
         this.urlConfig = urlConfig;
-        this.analyticsService = analyticsService;
+        this.statsService = statsService;
         this.currentUser = currentUser;
         this.cacheManager = cacheManager;
     }
@@ -75,11 +70,27 @@ public class AddonEndpoint implements AddonInfoService {
             return null;
         }
         Component component = maybeComponent.get();
-        boolean isOwner = currentUser().flatMap(name ->
+        return createAddon(component, isOwner(component));
+    }
+
+    private boolean isOwner(Component component) {
+        return currentUser().flatMap(name ->
                         userNameService.findByScreenName(name).stream().findFirst())
                 .map(id -> id.longValue() == component.getOwner().getId())
                 .orElse(false);
-        return createAddon(component, isOwner);
+    }
+
+    /**
+     * Stats are only visible to the add-on author. Throws 403 for anonymous users, other users and
+     * unknown add-ons. Must be called outside any {@code @Cacheable} method, see {@link AddonStatsService}.
+     */
+    private void requireOwner(String urlIdentifier) throws EndpointForbiddenException {
+        boolean owner = urlIdentifier != null && service.getComponentByUrl(urlIdentifier)
+                .map(this::isOwner)
+                .orElse(false);
+        if (!owner) {
+            throw new EndpointForbiddenException("Stats are only available to the add-on author");
+        }
     }
 
     private Addon createAddon(Component c, boolean canEdit) {
@@ -144,37 +155,31 @@ public class AddonEndpoint implements AddonInfoService {
     @Transactional(readOnly = true)
     @Cacheable(value = "cache1h", key = "'installs' + #addon")
     public @Nonnull Integer getAddonInstallCount(String addon) {
-        return Math.round((float)getAddonInstallCountExact(addon) /100)*100;
+        return Math.round((float)statsService.getAddonInstallCountExact(addon) /100)*100;
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "cache24h", key = "'installsExact' + #addon")
-    public @Nonnull Integer getAddonInstallCountExact(String addon) {
-            return store.getAddonInstallTotal(addon);
+    public @Nonnull Integer getAddonInstallCountExact(String addon) throws EndpointForbiddenException {
+        requireOwner(addon);
+        return statsService.getAddonInstallCountExact(addon);
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "cache24h", key = "'maven' +#addonUrl")
-    public @Nonnull Long getAddonMavenDownloadCount(String addonUrl) {
-        Component c = service.getComponentByUrl(addonUrl).orElse(null);
-        if (c != null) return logService.getUIMavenInstallCount(c);
-        return 0L;
+    public @Nonnull Long getAddonMavenDownloadCount(String addonUrl) throws EndpointForbiddenException {
+        requireOwner(addonUrl);
+        return statsService.getAddonMavenDownloadCount(addonUrl);
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "cache24h", key = "'visits' + #days + '_' + #addonUrl")
-    public @Nonnull List<Long> getVisits(int days, String addonUrl) {
-        Component c = service.getComponentByUrl(addonUrl).orElse(null);
-        if (c != null) return analyticsService.getDailyStats(days,"component/"+addonUrl);
-        return List.of();
+    public @Nonnull List<Long> getVisits(int days, String addonUrl) throws EndpointForbiddenException {
+        requireOwner(addonUrl);
+        return statsService.getVisits(days, addonUrl);
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = "cache24h", key = "'countries' + #days + '_' + #addonUrl")
-    public @Nonnull Map<String, Long> getCountries(int days, String addonUrl) {
-        Component c = service.getComponentByUrl(addonUrl).orElse(null);
-        if (c != null) return analyticsService.getTopCountries(days,"component/"+addonUrl);
-        return Map.of();
+    public @Nonnull Map<String, Long> getCountries(int days, String addonUrl) throws EndpointForbiddenException {
+        requireOwner(addonUrl);
+        return statsService.getCountries(days, addonUrl);
     }
 
     @Override

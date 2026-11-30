@@ -19,12 +19,6 @@ export const routes: ViewRoute[] = [
     action: (context, commands) => { document.body.className = 'search';}
   },
   {
-    path: 'trends/:user',
-    component: 'author-stats-view',
-    title: 'Author Stats',
-    action: (context, commands) => { document.body.className = 'stats';}
-  },
-  {
     path: 'addon/:addon/:version?',
     component: 'addon-view',
     title: 'Addon',

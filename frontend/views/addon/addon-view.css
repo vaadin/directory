@@ -159,6 +159,11 @@ addon-view .main > .edit-button:hover {
     text-decoration: none;
 }
 
+/* Both buttons float to the end, so Stats sits just before Edit */
+addon-view .main > .stats-button {
+    margin-inline-end: 0.5em;
+}
+
 addon-stats-view vaadin-avatar,
 addon-stats-view vaadin-avatar-group::part(avatar),
 addon-view vaadin-avatar,
