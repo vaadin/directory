@@ -72,9 +72,13 @@
 
     <script type="module">
       import rss from '@fortawesome/fontawesome-free/svgs/solid/rss.svg?raw';
+      import xTwitter from '@fortawesome/fontawesome-free/svgs/brands/x-twitter.svg?raw';
+      import bluesky from '@fortawesome/fontawesome-free/svgs/brands/bluesky.svg?raw';
       import { AppEndpoint } from 'Frontend/generated/endpoints';
 
       document.querySelector(".feed .icon").innerHTML = rss;
+      document.querySelector(".social-x .icon").innerHTML = xTwitter;
+      document.querySelector(".social-bluesky .icon").innerHTML = bluesky;
       AppEndpoint.getVersionInfo().then(version => {
           document.querySelector(".build-label").textContent =
               "Version: " + version.buildTime +
@@ -129,6 +133,18 @@
               <li><a href="https://vaadin.com/directory-edit/my-components" router-ignore>Publish component</a></li>
               <li id="report-issues"><a target="dgithub" href="https://github.com/vaadin/directory/issues">Report Directory issues</a></li>
               <li><a href="https://vaadin.com/directory-help" router-ignore>Help</a></li>
+              <li>
+                <a href="https://x.com/vaadindirectory" target="_blank" rel="me noopener" class="social-x" title="Follow Vaadin Directory on X">
+                  <span class="icon"></span>
+                  <span class="sr-only">Follow Vaadin Directory on X</span>
+                </a>
+              </li>
+              <li>
+                <a href="https://bsky.app/profile/vaadindirectory.bsky.social" target="_blank" rel="me noopener" class="social-bluesky" title="Follow Vaadin Directory on Bluesky">
+                  <span class="icon"></span>
+                  <span class="sr-only">Follow Vaadin Directory on Bluesky</span>
+                </a>
+              </li>
               <li>
                 <a href="/directory/feed" router-ignore class="feed" title="Subscribe to Vaadin Directory Feed">
                   <span class="icon"></span>
