@@ -471,7 +471,7 @@ export class AddonView extends View implements BeforeEnterObserver {
     const icon = document.head.querySelector('meta[name="twitter:image"]') as HTMLElement; 
     if (title) title.setAttribute("content",this.addon!.name);
     if (summary) summary.setAttribute("content",this.addon!.summary);
-    if (icon) icon.setAttribute("content",this.addon!.icon ? this.addon!.icon : "https://vaadin.com/images/directory/addon-icon-default.png");
+    if (icon) icon.setAttribute("content",appStore.appUrl + "images/social/" + this.addon!.urlIdentifier);
   }
 
 

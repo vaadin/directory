@@ -48,7 +48,7 @@ export class SearchView extends View {
     const icon = document.head.querySelector('meta[name="twitter:image"]') as HTMLElement; 
     if (title) title.setAttribute("content",appStore.applicationName);
     if (summary) summary.setAttribute("content",appStore.appDescription);
-    if (icon) icon.setAttribute("content",appStore.appIcon);
+    if (icon) icon.setAttribute("content",appStore.appUrl + "images/social");
 
   }
 
