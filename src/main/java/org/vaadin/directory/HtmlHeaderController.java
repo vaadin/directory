@@ -42,6 +42,15 @@ public class HtmlHeaderController implements Filter {
         this.service = service;
     }
 
+    /**
+     * Replaces {@code value} only where it is a complete quoted attribute value. A plain
+     * replace would also rewrite longer URLs that start with it, such as the share image
+     * and the feed link.
+     */
+    static String replaceAttribute(String html, String value, String replacement) {
+        return html.replace("\"" + value + "\"", "\"" + replacement + "\"");
+    }
+
     @Override
     public void doFilter(
             ServletRequest request,
@@ -89,10 +98,10 @@ public class HtmlHeaderController implements Filter {
                 chain.doFilter(request, capturingResponseWrapper);
                 String content = capturingResponseWrapper.getCaptureAsString();
                 String replacedContent = content.replace(TITLE, "" + oc.getName() + " - " + TITLE);
-                replacedContent = replacedContent.replace(URL, urlConfig.getComponentUrl() + urlIdentifier);
+                replacedContent = replaceAttribute(replacedContent, URL, urlConfig.getComponentUrl() + urlIdentifier);
                 replacedContent = replacedContent.replace(SUMMARY, "" + oc.getSummary());
                 replacedContent = replacedContent.replace(DESCRIPTION, "" + oc.getDescription());
-                replacedContent = replacedContent.replace(IMAGE, urlConfig.getAppUrl() + "images/social/" + urlIdentifier);
+                replacedContent = replaceAttribute(replacedContent, IMAGE, urlConfig.getAppUrl() + "images/social/" + urlIdentifier);
                 replacedContent = replacedContent.replace("</head>", getJsonLd(oc.getName(), oc.getSummary(), oc.getIcon(), oc.getAuthor(), urlConfig.getComponentUrl() + urlIdentifier, oc.getLastUpdated(), null, oc.getRating(), oc.getRatingCount()) + "\n</head>");
                 replacedContent = replacedContent.replace(LINKS_SECTION, createLinks(urlConfig.getComponentUrl(),oc));
                 response.getOutputStream().write(replacedContent.getBytes(response.getCharacterEncoding()));
@@ -104,7 +113,7 @@ public class HtmlHeaderController implements Filter {
             CapturingResponseWrapper capturingResponseWrapper = new CapturingResponseWrapper((HttpServletResponse) response);
             chain.doFilter(request, capturingResponseWrapper);
             String content = capturingResponseWrapper.getCaptureAsString();
-            String replacedContent = content.replace(URL, urlConfig.getAppUrl() +"?"+query);
+            String replacedContent = replaceAttribute(content, URL, urlConfig.getAppUrl() +"?"+query);
             response.getOutputStream().write(replacedContent.getBytes(response.getCharacterEncoding()));
         } else if (uri.endsWith("directory/")) {
             // Inject searchbox metadata
