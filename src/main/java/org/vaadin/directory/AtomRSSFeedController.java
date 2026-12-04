@@ -5,6 +5,7 @@ import com.rometools.rome.io.FeedException;
 import com.rometools.rome.io.SyndFeedOutput;
 import com.vaadin.directory.backend.SortFilter;
 import com.vaadin.directory.backend.service.ComponentService;
+import com.vaadin.directory.backend.service.UserInfoService;
 import com.vaadin.directory.entity.directory.Component;
 import com.vaadin.directory.entity.directory.ComponentDirectoryUser;
 import com.vaadin.directory.entity.directory.Status;
@@ -29,16 +30,20 @@ public class AtomRSSFeedController {
 
     private ComponentService service;
 
+    private UserInfoService userNameService;
+
     AtomRSSFeedController(@Autowired UrlConfig urlConfig,
-                          @Autowired ComponentService service){
+                          @Autowired ComponentService service,
+                          @Autowired UserInfoService userNameService){
         this.service = service;
         this.urlConfig = urlConfig;
+        this.userNameService = userNameService;
     }
 
     @RequestMapping(path = "/feed", method = RequestMethod.GET, produces = MediaType.APPLICATION_ATOM_XML_VALUE)
     public ResponseEntity<String> getFeed() {
 
-        ComponentSyndFeed feed = new ComponentSyndFeed(null, this.service, this.urlConfig);
+        ComponentSyndFeed feed = new ComponentSyndFeed(null, this.service, this.userNameService, this.urlConfig);
         feed.setAuthor(this.urlConfig.getAppUrl());
         SyndFeedOutput output = new SyndFeedOutput();
 
@@ -55,11 +60,14 @@ public class AtomRSSFeedController {
         public static final String MIME_TYPE = "application/atom+xml";
 
         private final ComponentService componentService;
+        private final UserInfoService userNameService;
         private final ComponentDirectoryUser user;
         private final UrlConfig urlConfig;
 
-        public ComponentSyndFeed(ComponentDirectoryUser user, ComponentService componentService, UrlConfig urlConfig) {
+        public ComponentSyndFeed(ComponentDirectoryUser user, ComponentService componentService,
+                                 UserInfoService userNameService, UrlConfig urlConfig) {
             this.componentService = componentService;
+            this.userNameService = userNameService;
             this.user = user;
             this.urlConfig = urlConfig;
             setTitle("Add-ons | Vaadin Directory | Vaadin");
@@ -92,7 +100,8 @@ public class AtomRSSFeedController {
         }
 
         private ComponentSyndEntry createEntry(Component c) {
-            return new ComponentSyndEntry(c, this.urlConfig);
+            // Same author name as shown on the add-on page (the owner entity's own name is empty)
+            return new ComponentSyndEntry(c, this.urlConfig, Util.getNameOrGitHubId(c.getOwner(), userNameService));
         }
     }
 
@@ -100,14 +109,14 @@ public class AtomRSSFeedController {
 
         private final Component addon;
 
-        public ComponentSyndEntry(Component component, UrlConfig urlConfig) {
+        public ComponentSyndEntry(Component component, UrlConfig urlConfig, String author) {
             this.addon = component;
 
             setTitle(component.getName());
             setDescription(getAddonDescription());
             setLink(urlConfig.getComponentUrl() + component.getUrlIdentifier());
             setPublishedDate(component.getModificationDate());
-            setAuthor(component.getOwner().getName());
+            setAuthor(author);
         }
 
         private SyndContent getAddonDescription() {

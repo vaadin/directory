@@ -81,7 +81,25 @@ public class Util {
     String ghLogin = owner.getGitHubLogin();
     // Fallback to use GitHub name if no username found
     name = name.indexOf(""+ owner.getId()) >= 0 && ghLogin != null ? ghLogin : name;
-    return name;
+    return cleanPersonName(name);
+  }
+
+  /**
+   * Joins first and last name for display, leaving out blank parts and the "Empty" placeholder
+   * that user accounts without a last name have in the database.
+   */
+  public static String personName(String firstName, String lastName) {
+    return cleanPersonName((firstName == null ? "" : firstName) + " " + (lastName == null ? "" : lastName));
+  }
+
+  /** Removes a trailing "Empty" last-name placeholder and extra whitespace from a full name. */
+  static String cleanPersonName(String name) {
+    if (name == null) return "";
+    String cleaned = name.strip().replaceAll("\\s+", " ");
+    if (cleaned.endsWith(" Empty")) {
+      cleaned = cleaned.substring(0, cleaned.length() - " Empty".length()).strip();
+    }
+    return cleaned;
   }
 
 }

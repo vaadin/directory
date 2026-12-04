@@ -29,6 +29,9 @@ import java.util.regex.Pattern;
 public class ImageController {
 
     // Social share image (og:image / twitter:image): 1.91:1 at the size platforms recommend.
+    // Bump DESIGN_VERSION when the layout changes: it is part of the image URL, so platforms that
+    // cache images by URL (LinkedIn, X, ...) fetch the new design.
+    static final int DESIGN_VERSION = 2;
     static final int WIDTH = 1200, HEIGHT = 630, PAD_X = 80, PAD_Y = 64;
 
     // Vaadin brand v3 (brand.vaadin.com)

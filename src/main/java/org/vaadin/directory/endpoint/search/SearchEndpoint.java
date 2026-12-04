@@ -386,8 +386,8 @@ public class SearchEndpoint {
         ComponentDirectoryUser user = requireSelf(userId);
         LiferayUser lrUser = userService.getLiferayUser(user);
         if (lrUser != null) {
-            return new UserInfo(lrUser.getFirstName() + " " +
-                    lrUser.getLastName(), lrUser.getScreenName(), user.getUrl());
+            return new UserInfo(Util.personName(lrUser.getFirstName(), lrUser.getLastName()),
+                    lrUser.getScreenName(), user.getUrl());
         }
         return UserInfo.NOT_FOUND;
     }

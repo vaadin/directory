@@ -2,6 +2,7 @@ package org.vaadin.directory;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 import org.vaadin.directory.endpoint.addon.Addon;
 import org.vaadin.directory.endpoint.addon.AddonEndpoint;
 
@@ -32,6 +33,7 @@ public class HtmlHeaderController implements Filter {
     public static final String SUMMARY = "Find open-source widgets, add-ons, themes, and integrations for your Vaadin application.";
     public static final String DESCRIPTION = "The channel for finding, promoting, and distributing Vaadin add-ons.";
     public static final String IMAGE = "https://vaadin.com/directory/images/social";
+    public static final String AUTHOR_META = "<meta name=\"author\" content=\"Vaadin\">";
     public static final String LINKS_SECTION="<section id=\"links\"></section>";
     private final UrlConfig urlConfig;
     private final AddonEndpoint service;
@@ -40,6 +42,17 @@ public class HtmlHeaderController implements Filter {
                          @Autowired AddonEndpoint service) {
         this.urlConfig = urlConfig;
         this.service = service;
+    }
+
+    /**
+     * Share image URL, versioned by design and last update: platforms cache images by URL, so a
+     * new URL makes them fetch the current card instead of an old copy.
+     */
+    private String socialImageUrl(Addon addon) {
+        String updated = addon.getLastUpdated() != null
+                ? addon.getLastUpdated().format(DateTimeFormatter.BASIC_ISO_DATE) : "0";
+        return urlConfig.getAppUrl() + "images/social/" + addon.getUrlIdentifier()
+                + "?v=" + ImageController.DESIGN_VERSION + "-" + updated;
     }
 
     /**
@@ -101,7 +114,10 @@ public class HtmlHeaderController implements Filter {
                 replacedContent = replaceAttribute(replacedContent, URL, urlConfig.getComponentUrl() + urlIdentifier);
                 replacedContent = replacedContent.replace(SUMMARY, "" + oc.getSummary());
                 replacedContent = replacedContent.replace(DESCRIPTION, "" + oc.getDescription());
-                replacedContent = replaceAttribute(replacedContent, IMAGE, urlConfig.getAppUrl() + "images/social/" + urlIdentifier);
+                replacedContent = replaceAttribute(replacedContent, IMAGE, socialImageUrl(oc));
+                // LinkedIn reads the author from this tag, not from the JSON-LD
+                replacedContent = replacedContent.replace(AUTHOR_META,
+                        "<meta name=\"author\" content=\"" + HtmlUtils.htmlEscape(oc.getAuthor()) + "\">");
                 replacedContent = replacedContent.replace("</head>", getJsonLd(oc.getName(), oc.getSummary(), oc.getIcon(), oc.getAuthor(), urlConfig.getComponentUrl() + urlIdentifier, oc.getLastUpdated(), null, oc.getRating(), oc.getRatingCount()) + "\n</head>");
                 replacedContent = replacedContent.replace(LINKS_SECTION, createLinks(urlConfig.getComponentUrl(),oc));
                 response.getOutputStream().write(replacedContent.getBytes(response.getCharacterEncoding()));
