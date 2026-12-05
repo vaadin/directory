@@ -1,7 +1,9 @@
 package org.vaadin.directory;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.vaadin.directory.endpoint.addon.Addon;
 import org.vaadin.directory.endpoint.addon.AddonEndpoint;
@@ -97,7 +99,7 @@ public class ImageController {
             method = RequestMethod.GET,
             produces = MediaType.IMAGE_PNG_VALUE
     )
-    public @ResponseBody byte[] getDirectorySocialMediaImage() throws IOException {
+    public ResponseEntity<byte[]> getDirectorySocialMediaImage() throws IOException {
         if (directoryImage == null) {
             List<String[]> facts = new ArrayList<>();
             try {
@@ -112,7 +114,7 @@ public class ImageController {
             directoryImage = render(title, title.indexOf("Add-on"), title.length(),
                     HtmlHeaderController.SUMMARY, facts, null);
         }
-        return directoryImage;
+        return png(directoryImage);
     }
 
     @RequestMapping(
@@ -120,19 +122,20 @@ public class ImageController {
             method = RequestMethod.GET,
             produces = MediaType.IMAGE_PNG_VALUE
     )
-    public @ResponseBody byte[] getSocialMediaImage(@PathVariable("addon") String urlIdentifier)
+    public ResponseEntity<byte[]> getSocialMediaImage(@PathVariable("addon") String urlIdentifier)
             throws IOException {
 
         synchronized (imageCache) {
             byte[] cached = imageCache.get(urlIdentifier);
             if (cached != null) {
-                return cached;
+                return png(cached);
             }
         }
 
         Addon addon = service.getAddon(urlIdentifier);
         if (addon == null) {
-            return new byte[0];
+            // An empty 200 would be cached by platforms as a broken image
+            return ResponseEntity.notFound().build();
         }
 
         // Gradient goes on the add-on's own name, not on a generic "... for Vaadin" suffix
@@ -148,7 +151,19 @@ public class ImageController {
         synchronized (imageCache) {
             imageCache.put(addon.getUrlIdentifier(), bytes);
         }
-        return bytes;
+        return png(bytes);
+    }
+
+    /**
+     * Lets platforms' image proxies and any CDN keep the image for a day, instead of re-requesting
+     * (and possibly timing out on) a fresh render for every preview. Add-on image URLs change when
+     * the add-on is updated, so a day of caching never hides an update for long.
+     */
+    private static ResponseEntity<byte[]> png(byte[] bytes) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_PNG)
+                .cacheControl(CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePublic())
+                .body(bytes);
     }
 
     /**
