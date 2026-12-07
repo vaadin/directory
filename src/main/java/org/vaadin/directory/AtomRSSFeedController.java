@@ -76,6 +76,12 @@ public class AtomRSSFeedController {
             setEncoding("utf-8");
             setLink(this.urlConfig.getAppUrl());
             setEntries(getAddonSyndEntries());
+            // Feed-level <updated>: the newest entry, so readers can tell when the feed last changed
+            getEntries().stream()
+                    .map(SyndEntry::getUpdatedDate)
+                    .filter(java.util.Objects::nonNull)
+                    .max(java.util.Date::compareTo)
+                    .ifPresent(this::setPublishedDate);
         }
 
         private List<SyndEntry> getAddonSyndEntries() {
@@ -116,6 +122,7 @@ public class AtomRSSFeedController {
             setDescription(getAddonDescription());
             setLink(urlConfig.getComponentUrl() + component.getUrlIdentifier());
             setPublishedDate(component.getModificationDate());
+            setUpdatedDate(component.getModificationDate());
             setAuthor(author);
         }
 
