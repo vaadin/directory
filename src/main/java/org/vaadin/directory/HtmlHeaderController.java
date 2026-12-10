@@ -29,8 +29,10 @@ public class HtmlHeaderController implements Filter {
     public static final String ROUTE_SUFFIX_STATS = "/stats";
 
     private static final String URL = "https://vaadin.com/directory/";
+    /** Front page title as written in index.html (HTML-escaped); must match it byte for byte. */
+    public static final String HOME_TITLE = "Vaadin Directory – Add-ons, Plugins, Themes &amp; Integrations";
     public static final String TITLE = "Vaadin Add-on Directory";
-    public static final String SUMMARY = "Find open-source widgets, add-ons, themes, and integrations for your Vaadin application.";
+    public static final String SUMMARY = "Browse community-built Vaadin add-ons and plugins: extra UI components, themes and integrations for Java web apps. Filter by Vaadin version and rating.";
     public static final String DESCRIPTION = "The channel for finding, promoting, and distributing Vaadin add-ons.";
     public static final String IMAGE = "https://vaadin.com/directory/images/social";
     public static final String AUTHOR_META = "<meta name=\"author\" content=\"Vaadin\">";
@@ -110,7 +112,10 @@ public class HtmlHeaderController implements Filter {
                 CapturingResponseWrapper capturingResponseWrapper = new CapturingResponseWrapper((HttpServletResponse) response);
                 chain.doFilter(request, capturingResponseWrapper);
                 String content = capturingResponseWrapper.getCaptureAsString();
-                String replacedContent = content.replace(TITLE, "" + oc.getName() + " - " + TITLE);
+                String addonTitle = oc.getName() + " - " + TITLE;
+                // TITLE first: the HOME_TITLE replacement contains TITLE and must not be rewritten again
+                String replacedContent = content.replace(TITLE, addonTitle);
+                replacedContent = replacedContent.replace(HOME_TITLE, addonTitle);
                 replacedContent = replaceAttribute(replacedContent, URL, urlConfig.getComponentUrl() + urlIdentifier);
                 replacedContent = replacedContent.replace(SUMMARY, "" + oc.getSummary());
                 replacedContent = replacedContent.replace(DESCRIPTION, "" + oc.getDescription());

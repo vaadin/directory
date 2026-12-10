@@ -15,7 +15,7 @@ export class SearchView extends View {
 
   constructor() {
     super();
-    appStore.setCurrentViewTitle('Vaadin Directory Search');
+    appStore.setCurrentViewTitle('');
   }
 
   async onBeforeEnter(location: RouterLocation) {
@@ -42,13 +42,15 @@ export class SearchView extends View {
     const canonical = document.head.querySelector('link[rel="canonical"]') as HTMLElement; 
     if (canonical) canonical.setAttribute("href",appStore.appUrl);
 
-    // Update Twitter metadata
-    const title = document.head.querySelector('meta[name="twitter:title"]') as HTMLElement; 
-    const summary = document.head.querySelector('meta[name="twitter:description"]') as HTMLElement; 
-    const icon = document.head.querySelector('meta[name="twitter:image"]') as HTMLElement; 
-    if (title) title.setAttribute("content",appStore.applicationName);
-    if (summary) summary.setAttribute("content",appStore.appDescription);
-    if (icon) icon.setAttribute("content",appStore.appUrl + "images/social");
+    // Restore front page title/description tags (e.g. after navigating back from an add-on)
+    const setMeta = (selector: string, value: string) =>
+      document.head.querySelector(selector)?.setAttribute("content", value);
+    setMeta('meta[name="description"]', appStore.appDescription);
+    setMeta('meta[property="og:title"]', appStore.homeTitle);
+    setMeta('meta[property="og:description"]', appStore.appDescription);
+    setMeta('meta[name="twitter:title"]', appStore.homeTitle);
+    setMeta('meta[name="twitter:description"]', appStore.appDescription);
+    setMeta('meta[name="twitter:image"]', appStore.appUrl + "images/social");
 
   }
 
@@ -56,7 +58,7 @@ export class SearchView extends View {
 
     // Update view title
     if (searchStore.pagedQuery) {
-      appStore.setCurrentViewTitle("Vaadin Directory Search | Page "+searchStore.page);
+      appStore.setCurrentViewTitle("Page " + searchStore.page);
     }
 
     // Update prev and next links

@@ -35,6 +35,9 @@ public class ImageController {
     // cache images by URL (LinkedIn, X, ...) fetch the new design.
     static final int DESIGN_VERSION = 2;
     static final int WIDTH = 1200, HEIGHT = 630, PAD_X = 80, PAD_Y = 64;
+    // Shorter than the meta description, sized for the card layout
+    static final String DIRECTORY_CARD_SUMMARY =
+            "Find open-source widgets, add-ons, themes, and integrations for your Vaadin application.";
 
     // Vaadin brand v3 (brand.vaadin.com)
     private static final Color BLACK = new Color(0x0f0f0f);
@@ -112,7 +115,7 @@ public class ImageController {
             facts.add(new String[]{"", "vaadin.com/directory"});
             String title = "Vaadin Add-on Directory";
             directoryImage = render(title, title.indexOf("Add-on"), title.length(),
-                    HtmlHeaderController.SUMMARY, facts, null);
+                    DIRECTORY_CARD_SUMMARY, facts, null);
         }
         return png(directoryImage);
     }

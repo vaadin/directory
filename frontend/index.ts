@@ -23,12 +23,10 @@ router.setRoutes(routes);
 
 autorun(
   () => {
-    document.title =
-      (appStore.currentViewTitle ? appStore.currentViewTitle + ' | ' : '') +
-      appStore.applicationName;
-      // Copy title to description
-      const descEl = document.querySelector('head meta[name="description"]');
-      if (descEl) descEl.setAttribute('content', document.title);
+    // The meta description is left alone: index.html and HtmlHeaderController set it per page.
+    document.title = appStore.currentViewTitle
+      ? appStore.currentViewTitle + ' | ' + appStore.applicationName
+      : appStore.homeTitle;
   }
 );
 
